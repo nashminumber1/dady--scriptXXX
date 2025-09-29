@@ -1,0 +1,363 @@
+-- Dady Script v3.6 PRO – Ultimate
+-- Fully improved and tested
+-- Made with ❤️ by dady
+
+--=== Services ===--
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RS = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+local LP = Players.LocalPlayer
+
+--=== Load Rayfield UI safely ===--
+local success, Rayfield = pcall(function()
+    return loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+end)
+if not success or not Rayfield then
+    warn("Failed to load Rayfield UI")
+    return
+end
+
+--=== Window & Tabs ===--
+local Window = Rayfield:CreateWindow({
+    Name = "🚀 Dady Script v3.6 PRO 🚀",
+    LoadingTitle = "🚀 Loading Dady Script 🚀",
+    LoadingSubtitle = "by dady",
+    ConfigurationSaving = {Enabled = false},
+    Discord = {Enabled = false},
+    KeySystem = false,
+})
+local MainTab = Window:CreateTab("🚀 Main", 4483362458)
+local TeleportTab = Window:CreateTab("🎯 Teleport", 4483362458)
+local VisualTab = Window:CreateTab("🎨 Visual", 4483362458)
+
+--=== Notify Helper ===--
+local function notify(title, content, duration)
+    pcall(function()
+        if Rayfield and Rayfield.Notify then
+            Rayfield:Notify({
+                Title = title,
+                Content = content,
+                Duration = duration or 3
+            })
+        end
+    end)
+end
+
+----------------------------------------------------------------
+-- FLY SYSTEM
+----------------------------------------------------------------
+local flying = false
+local flyGyro, flyVel
+local flySpeed = 50
+local flyToggleKey = Enum.KeyCode.F -- default key
+local ignoreToggle = false
+
+local function setFlyKey(keyChar)
+    if ignoreToggle then return end
+    if not keyChar or #keyChar ~= 1 then
+        flyToggleKey = nil
+        notify("❌ Error","Enter 1 character only",3)
+        return
+    end
+    local up = keyChar:upper()
+    if not up:match("^[A-Z]$") then
+        flyToggleKey = nil
+        notify("❌ Invalid Key","Use A-Z only",3)
+        return
+    end
+    flyToggleKey = Enum.KeyCode[up]
+    notify("✅ Done","Press "..up.." to toggle Fly",3)
+end
+
+local function startFly()
+    local char = LP.Character
+    if not char then return end
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+    local humanoid = char:FindFirstChildOfClass("Humanoid")
+    if not hrp or not humanoid then return end
+
+    humanoid.PlatformStand = true
+
+    if flyGyro then flyGyro:Destroy() end
+    if flyVel then flyVel:Destroy() end
+
+    flyGyro = Instance.new("BodyGyro")
+    flyGyro.P = 90000
+    flyGyro.MaxTorque = Vector3.new(9e9,9e9,9e9)
+    flyGyro.CFrame = hrp.CFrame
+    flyGyro.Parent = hrp
+
+    flyVel = Instance.new("BodyVelocity")
+    flyVel.MaxForce = Vector3.new(9e9,9e9,9e9)
+    flyVel.Velocity = Vector3.new(0,0,0)
+    flyVel.P = 12500
+    flyVel.Parent = hrp
+
+    RS:BindToRenderStep("DadyFly", Enum.RenderPriority.Character.Value, function()
+        if not flying then return end
+        local charNow = LP.Character
+        if not charNow then return end
+        local hrpNow = charNow:FindFirstChild("HumanoidRootPart")
+        if not hrpNow then return end
+        local cam = workspace.CurrentCamera
+        if not cam then return end
+        local camCF = cam.CFrame
+
+        if flyGyro then
+            flyGyro.CFrame = CFrame.new(hrpNow.Position, hrpNow.Position + camCF.LookVector)
+        end
+
+        local vel = Vector3.new()
+        if UIS:IsKeyDown(Enum.KeyCode.W) then vel += camCF.LookVector end
+        if UIS:IsKeyDown(Enum.KeyCode.S) then vel -= camCF.LookVector end
+        if UIS:IsKeyDown(Enum.KeyCode.A) then vel -= camCF.RightVector end
+        if UIS:IsKeyDown(Enum.KeyCode.D) then vel += camCF.RightVector end
+        if UIS:IsKeyDown(Enum.KeyCode.Space) then vel += Vector3.new(0,1,0) end
+        if UIS:IsKeyDown(Enum.KeyCode.LeftControl) or UIS:IsKeyDown(Enum.KeyCode.C) then vel -= Vector3.new(0,1,0) end
+
+        if flyVel then
+            flyVel.Velocity = (vel.Magnitude > 0 and vel.Unit * flySpeed) or Vector3.new()
+        end
+    end)
+end
+
+local function stopFly()
+    flying = false
+    pcall(function() RS:UnbindFromRenderStep("DadyFly") end)
+    if flyGyro then flyGyro:Destroy() end
+    if flyVel then flyVel:Destroy() end
+    local char = LP.Character
+    if not char then return end
+    local humanoid = char:FindFirstChildOfClass("Humanoid")
+    if humanoid then humanoid.PlatformStand = false end
+end
+
+UIS.InputBegan:Connect(function(input, processed)
+    if processed then return end
+    if flyToggleKey and input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == flyToggleKey then
+        flying = not flying
+        ignoreToggle = true
+        pcall(function() MainTab:SetToggleState("🕊️ Fly Mode", flying) end)
+        ignoreToggle = false
+        if flying then startFly() else stopFly() end
+    end
+end)
+
+MainTab:CreateInput({
+    Name = "✈️ Set Fly Toggle Key",
+    PlaceholderText = "Example: F",
+    RemoveTextAfterFocusLost = true,
+    MaxLength = 1,
+    Callback = function(val) setFlyKey(val) end,
+})
+MainTab:CreateSlider({
+    Name = "🌪️ Fly Speed",
+    Range = {10,300},
+    Increment = 5,
+    CurrentValue = flySpeed,
+    Callback = function(v) flySpeed = v end,
+})
+MainTab:CreateToggle({
+    Name = "🕊️ Fly Mode",
+    CurrentValue = flying,
+    Callback = function(on)
+        if ignoreToggle then return end
+        flying = on
+        if flying then startFly() else stopFly() end
+    end,
+})
+
+----------------------------------------------------------------
+-- WALK SPEED
+----------------------------------------------------------------
+MainTab:CreateSlider({
+    Name = "⚡ Walk Speed",
+    Range = {16,300},
+    Increment = 1,
+    CurrentValue = 16,
+    Callback = function(v)
+        local char = LP.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        if hum then hum.WalkSpeed = v end
+    end,
+})
+
+----------------------------------------------------------------
+-- TELEPORT DROPDOWN
+----------------------------------------------------------------
+local function getPlayerNames()
+    local names = {}
+    for _,p in pairs(Players:GetPlayers()) do
+        if p ~= LP then table.insert(names, p.Name) end
+    end
+    return names
+end
+local selectedTeleport
+local TeleportDropdown = TeleportTab:CreateDropdown({
+    Name = "🎯 Select Player",
+    Options = getPlayerNames(),
+    CurrentOption = {},
+    MultiSelection = false,
+    Callback = function(opt)
+        selectedTeleport = nil
+        if #opt > 0 then
+            for _,p in pairs(Players:GetPlayers()) do
+                if p.Name == opt[1] then selectedTeleport = p break end
+            end
+        end
+    end,
+})
+TeleportTab:CreateButton({
+    Name = "➡️ Teleport Now",
+    Callback = function()
+        if not selectedTeleport then notify("⚠️","Choose a player first") return end
+        local char = LP.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        if not hrp then notify("⚠️","No character found") return end
+        if selectedTeleport and selectedTeleport.Character and selectedTeleport.Character:FindFirstChild("HumanoidRootPart") then
+            hrp.CFrame = selectedTeleport.Character.HumanoidRootPart.CFrame + Vector3.new(0,5,0)
+            notify("📡","Teleported to "..selectedTeleport.Name)
+        else
+            notify("❌","Target invalid")
+        end
+    end,
+})
+
+----------------------------------------------------------------
+-- ESP SYSTEM
+----------------------------------------------------------------
+local espEnabled = false
+local espSize = 0.2
+local espTarget = "All Players"
+local ESPDropdown
+
+local function createESPForPlayer(player)
+    if not player or player == LP then return end
+    local char = player.Character
+    if not char then return end
+    if char:FindFirstChild("DadyESP") then char.DadyESP:Destroy() end
+    if char:FindFirstChild("DadyNameTag") then char.DadyNameTag:Destroy() end
+    local hrp = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChildWhichIsA("BasePart")
+    if not hrp then return end
+
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "DadyESP"
+    highlight.FillTransparency = 1
+    highlight.OutlineColor = Color3.new(1,0,0)
+    highlight.OutlineTransparency = 0
+    highlight.Adornee = char
+    highlight.Parent = char
+
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "DadyNameTag"
+    billboard.Size = UDim2.new(0, math.clamp(200 * espSize, 10, 1000), 0, math.clamp(50 * espSize, 6, 500))
+    billboard.StudsOffset = Vector3.new(0,3,0)
+    billboard.AlwaysOnTop = true
+    billboard.Adornee = hrp
+    billboard.Parent = char
+
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1,0,1,0)
+    label.BackgroundTransparency = 1
+    label.TextColor3 = Color3.new(1,1,1)
+    label.TextStrokeTransparency = 0
+    label.TextScaled = true
+    label.Font = Enum.Font.GothamBold
+    label.Text = player.DisplayName .. " (" .. player.Name .. ")"
+    label.Parent = billboard
+end
+
+local function removeESPForPlayer(player)
+    if not player or not player.Character then return end
+    local char = player.Character
+    if char:FindFirstChild("DadyESP") then char.DadyESP:Destroy() end
+    if char:FindFirstChild("DadyNameTag") then char.DadyNameTag:Destroy() end
+end
+
+local function refreshAllESP()
+    for _,p in pairs(Players:GetPlayers()) do
+        if p ~= LP then
+            removeESPForPlayer(p)
+            if espEnabled then
+                if espTarget == "All Players" or espTarget == p.Name then
+                    createESPForPlayer(p)
+                end
+            end
+        end
+    end
+end
+
+MainTab:CreateToggle({
+    Name = "👁️ Toggle ESP",
+    CurrentValue = espEnabled,
+    Callback = function(on)
+        espEnabled = on
+        refreshAllESP()
+    end,
+})
+ESPDropdown = MainTab:CreateDropdown({
+    Name = "🎯 Select Player ESP",
+    Options = (function() local t={"All Players"} for _,p in pairs(Players:GetPlayers()) do if p~=LP then table.insert(t,p.Name) end end return t end)(),
+    CurrentOption = {"All Players"},
+    MultiSelection = false,
+    Callback = function(opt)
+        espTarget = #opt>0 and opt[1] or "All Players"
+        refreshAllESP()
+    end,
+})
+MainTab:CreateSlider({
+    Name = "🔠 ESP Text Size",
+    Range = {0.1,1.0},
+    Increment = 0.1,
+    CurrentValue = espSize,
+    Callback = function(v)
+        espSize = v
+        refreshAllESP()
+    end,
+})
+
+Players.PlayerAdded:Connect(function(p)
+    p.CharacterAdded:Connect(function() task.wait(1) refreshAllESP() end)
+    pcall(function() TeleportDropdown:SetOptions(getPlayerNames()) end)
+    pcall(function() ESPDropdown:SetOptions((function() local t={"All Players"} for _,pp in pairs(Players:GetPlayers()) do if pp~=LP then table.insert(t,pp.Name) end end return t end)()) end)
+end)
+Players.PlayerRemoving:Connect(function(p)
+    if p.Name == espTarget then espTarget = "All Players" end
+    pcall(function() TeleportDropdown:SetOptions(getPlayerNames()) end)
+    pcall(function() ESPDropdown:SetOptions((function() local t={"All Players"} for _,pp in pairs(Players:GetPlayers()) do if pp~=LP then table.insert(t,pp.Name) end end return t end)()) end)
+    task.wait(0.2)
+    refreshAllESP()
+end)
+for _,p in pairs(Players:GetPlayers()) do
+    p.CharacterAdded:Connect(function() task.wait(1) refreshAllESP() end)
+end
+
+----------------------------------------------------------------
+-- VISUALS
+----------------------------------------------------------------
+VisualTab:CreateButton({
+    Name = "✨ Boost Graphics",
+    Callback = function()
+        Lighting.Brightness = 3
+        Lighting.ClockTime = 14
+        Lighting.GlobalShadows = true
+        notify("✅","Graphics boosted")
+    end,
+})
+VisualTab:CreateButton({
+    Name = "📉 Low FPS Mode",
+    Callback = function()
+        pcall(function() if setfpscap then setfpscap(15) end end)
+        notify("✅","Low FPS enabled")
+    end,
+})
+VisualTab:CreateButton({
+    Name = "🚫 Reset FPS Mode",
+    Callback = function()
+        pcall(function() if setfpscap then setfpscap(60) end end)
+        notify("✅","FPS reset")
+    end,
+})
+
+print("✅ Dady Script v3.6 PRO – Ultimate loaded")
